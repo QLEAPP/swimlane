@@ -1052,6 +1052,34 @@ const SwimlaneCanvas: React.FC<ISwimlaneCanvasProps> = ({
     return () => window.removeEventListener('resize', measureEdges);
   }, [measureEdges, highwayTrackCount, lanes, exporting, effectiveZoom]);
 
+  // The effect above only re-measures when React re-renders this canvas -
+  // but on the live site plenty settles AFTER that render without one:
+  // SharePoint data and the icon font arrive late and resize lane labels
+  // and boxes, pushing whole rows down. The arrows stayed drawn where the
+  // boxes used to be (confirmed real user report, 2026-12-11: "every time
+  // I come back arrows have moved, and when I print to PDF it is even
+  // worse"; reproduced by growing one lane label after load - 48 of 80
+  // arrow ends left their boxes). Any size change of anything inside the
+  // layer (legend, cells, boxes) now redraws them on the next frame. A box
+  // can only move if something before it changed size, so sizes are
+  // enough. Deliberately not re-subscribed on every render - observe()
+  // always fires once, and measureEdges sets state, so that would loop.
+  React.useEffect(() => {
+    const layer = zoomLayerRef.current;
+    if (!layer || typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measureEdges);
+    });
+    [...Array.from(layer.children), ...Array.from(gridRef.current?.children ?? []), ...nodeRefs.current.values()]
+      .forEach(el => observer.observe(el));
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [measureEdges, lanes, exporting, orderedSteps]);
+
   // ctrl/cmd/shift-click toggles multi-selection instead of opening the
   // edit panel - lets several steps be marked for the bulk delete bar
   // below without a separate "select mode" to turn on/off first.
