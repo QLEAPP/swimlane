@@ -961,7 +961,17 @@ const SwimlaneCanvas: React.FC<ISwimlaneCanvasProps> = ({
       // callback only depends on edgeYOffsets itself.
       const stored = edgeYOffsets[`${c.edge.fromRowId}->${c.edge.toRowId}`] ?? edgeYOffsets[`${c.edge.toRowId}::${c.edge.token}`];
       const customY = stored === undefined ? undefined : typeof stored === 'number' ? stored : c.a.top + stored.rel;
-      const clampedY = customY === undefined ? undefined : Math.min(customY, maxBendY);
+      // Also kept at least MIN_TICK clear of the two boxes it joins - a run
+      // dragged to within a few px of one (or exactly onto its edge) left
+      // no room for the tick into it, so the arrowhead took its direction
+      // from the run instead and pointed sideways or away from the box
+      // (confirmed real user report, 2026-12-14).
+      const MIN_TICK = 14;
+      const clampedY = customY === undefined ? undefined : [c.a, c.b].reduce((y, box) => {
+        if (y >= box.bottom && y < box.bottom + MIN_TICK) return box.bottom + MIN_TICK;
+        if (y < box.top && y > box.top - MIN_TICK) return box.top - MIN_TICK;
+        return y;
+      }, Math.min(customY, maxBendY));
       if (clampedY !== undefined && customYIsSafe(c.a.cx, c.b.cx, clampedY)) {
         bendY.set(c.edge, clampedY);
         return;

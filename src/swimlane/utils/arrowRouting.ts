@@ -213,11 +213,21 @@ export function highwayPath(a: IRect, b: IRect, highwayY: number, aOffset = 0, b
   // one box's bottom and still drop into the other's top.
   const y1 = highwayY > a.bottom ? a.bottom : a.top;
   const y2 = highwayY > b.bottom ? b.bottom : b.top;
+  // Each corner shrinks to fit the gap it turns in. A fixed 10px corner on
+  // a run sitting closer than that to a box overshot PAST the box edge, so
+  // the last stretch ran back the other way and the arrowhead pointed out
+  // of the box instead of into it (confirmed real user report, 2026-12-14
+  // - a run dragged just under a box). Half the gap, so a short straight
+  // tail always remains for the arrowhead to take its direction from; the
+  // horizontal half-distance caps it too, for the same overshoot sideways.
+  const rh = Math.min(r, Math.abs(x2 - x1) / 2);
+  const r1 = Math.min(rh, Math.abs(highwayY - y1) / 2);
+  const r2 = Math.min(rh, Math.abs(highwayY - y2) / 2);
   // Corner curls toward the run from whichever side the tick comes from.
-  const c1 = highwayY + (y1 > highwayY ? r : -r);
-  const c2 = highwayY + (y2 > highwayY ? r : -r);
+  const c1 = highwayY + (y1 > highwayY ? r1 : -r1);
+  const c2 = highwayY + (y2 > highwayY ? r2 : -r2);
   return {
-    d: `M ${x1} ${y1} L ${x1} ${c1} Q ${x1} ${highwayY} ${x1 + hDir * r} ${highwayY} L ${x2 - hDir * r} ${highwayY} Q ${x2} ${highwayY} ${x2} ${c2} L ${x2} ${y2}`,
+    d: `M ${x1} ${y1} L ${x1} ${c1} Q ${x1} ${highwayY} ${x1 + hDir * r1} ${highwayY} L ${x2 - hDir * r2} ${highwayY} Q ${x2} ${highwayY} ${x2} ${c2} L ${x2} ${y2}`,
     labelX: (x1 + x2) / 2,
     labelY: highwayY
   };
